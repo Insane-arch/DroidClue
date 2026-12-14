@@ -1,0 +1,204 @@
+﻿# DroidClue code walkthrough
+
+## Follow one prediction
+
+Suppose a person reports camera permission and explicitly denies microphone access. An extractor should put CAMERA in present_features and RECORD_AUDIO in absent_features. These are claims for the reviewer to verify. Two of 241 indicators are known. With permission to assume zeros, the final row contains one 1 and 240 zeros. Only one of those zeros was stated. This distinction explains why the interface calls the result hypothetical.
+
+### llm_backend.py
+
+json translates Python dictionaries into JSON strings and back. os reads configuration. Request prepares an HTTPS POST and urlopen sends it. HTTPError represents a server rejection and URLError represents transport failures. All come from Python. No provider SDK is required.
+
+FIELDS is the single list of required keys. ALIASES gives examples of natural language for permission names. DEFAULT_MODEL can be overridden. Unsupported is a specific kind of ValueError so evaluation can count unsupported responses separately.
+
+```python
+yes, no = set(data[FIELDS[0]]), set(data[FIELDS[1]])
+if (yes | no) - set(columns):
+    raise Unsupported("Unknown feature in the present or absent list.")
+if yes & no:
+    raise ValueError("The same indicator cannot be present and absent.")
+```
+
+1. After stable deduplication, use sets to check membership and detect contradictions.
+2. Union collects both groups. Subtraction leaves only unrecognized names.
+3. Reject those names before they can reach inference.
+4. Intersection finds a feature given opposite states.
+5. Stop and require a correction instead of choosing whichever assignment came last.
+
+validate(data, columns) also requires the exact four keys and checks each array for length, empty strings and item length. It collapses identical repeats in first-seen order. It returns the checked dictionary. Unknown names are allowed as explanatory text only in the last two lists.
+
+extract(text, columns, key, model) rejects blank or oversized text and missing credentials before making a request. The schema comprehension creates one string array per required field. additionalProperties forbids extra fields such as a prediction. Strict mode enforces structure. Python checks meaning where possible.
+
+```python
+{"role": "system", "content": rules + json.dumps(ALIASES) + json.dumps(list(columns))}
+{"role": "user", "content": text}
+```
+
+These excerpts are the two separate message objects. The first supplies the task and training vocabulary, the second passes untrusted input. The HTTP body contains the model identifier, low-variability temperature setting, messages and JSON schema. The key goes only in the authorization header. Encoding converts the body to bytes. The timeout limits waits for network operations. No automatic retries means one click makes one request.
+
+json.load(response) reads the outer API envelope. choices[0] selects the first completion. message.content is itself JSON text, so json.loads(content) parses again. validate checks that result. Exceptions distinguish authentication, quota, network and malformed output without displaying raw provider bodies. A valid name can still be a wrong interpretation.
+
+**Roman Urdu:** Pehle jawab ka dhaancha check hota hai. Phir dekhte hain ke feature waqai dataset mein hai aur dono lists mein aik saath nahin hai.
+
+### predictor.py and models/
+
+Path resolves files relative to this module. json reads the exact ordered schema and metadata. ROOT anchors the path. COLUMNS has 214 permission names followed by 27 API names. META stores labels, threshold, training versions, model parameters, reference metrics and source fingerprints.
+
+load_model() reads only the bundled artifact. hashlib checks its SHA-256 before joblib deserializes from an in-memory io.BytesIO stream. Trust the release and metadata together. A checksum cannot authenticate files replaced together. Verify feature_names_in_ and classes_ to avoid reversing probabilities or assigning an input to the wrong column.
+
+```python
+if len(yes) + len(no) < 241 and not assume_zero:
+    raise ValueError("Confirm the hypothetical zero assumption for unknown indicators.")
+return pd.DataFrame([[int(name in yes) for name in columns]], columns=columns, dtype="int8")
+```
+
+1. Since lists are disjoint and unique, their combined length is the known count.
+2. Stop if anything is unknown without consent.
+3. Iterate in training order. Membership becomes 1 or 0. The outer list supplies one row. pandas assigns feature names and signed 8-bit integers. The label is never included. The forest uses unscaled binary values. Randomly reordering names could change or invalidate a prediction.
+
+```python
+probability = float(model.predict_proba(row)[0, 1])
+explanation = shap.TreeExplainer(model)(row)
+contributions = explanation.values[0, :, 1]
+base = float(explanation.base_values[0, 1])
+```
+
+1. Select row zero, class one. The forest averages the trees' class estimates.
+2. TreeExplainer computes local evidence using the fitted trees.
+3. Take every feature for the malware output of the first row.
+4. Read the corresponding expected output. NumPy isclose checks that baseline plus all signed effects reconstructs the estimate, allowing floating-point error. Failure stops the explanation.
+
+predict(model, row) returns the label, probability, baseline and named pandas Series. At exactly 0.50 the threshold comparison is true and the display label is Malware. Labels are an ordered array with Goodware at zero. Contributions multiplied by 100 are percentage points. The top eight alone need not sum to the difference.
+
+**Roman Urdu:** Har column ki jagah muqarrar hai. SHAP batata hai kis feature ne model ka score kitna barhaya ya kam kiya. Yeh wajah ka saboot nahin hai.
+
+### app.py and .streamlit/
+
+Streamlit reruns the script on controls changing. set_page_config sets a wide layout. The four tabs separate input, historical scores, data audit and project context. config.toml supplies colors and headless mode. secrets.toml.example is a blank template. Use only the private secrets file or environment for keys.
+
+- forest() uses st.cache_resource so the read-only estimator is shared across reruns. No user text or credentials enter that cache. Restart after replacing model files.
+- setting(name, default) reads the environment first and handles an absent secrets file. A missing key blocks extraction but leaves manual input available.
+- analyze() draws the radio switch. The Analyze button is the only API trigger. A spinner shows progress. Clear the old parsed result before requesting. Store a tuple of original text and validated output in session_state. If the description changes, hide the old review. The revision number gives a fresh set of controls to each successful extraction.
+- Manual mode starts with four empty lists. Both modes use two multiselects. The intersection check prevents contradictory edits. Counts use the API slice starting at column 214. Unknown count is 241 minus the two known counts. A checkbox keyed to the current selections resets when edits change the evidence.
+- Confirm stays disabled with no known evidence or missing consent. On click, replace only the reviewed lists, build the row and call predict. Errors are displayed instead of invented results. Three metrics, a horizontal bar chart and a state table distinguish reported evidence from assumed absence.
+- Performance reads the frozen score table and confusion matrices from metadata. Each matrix row is an actual class. Dataset renders the saved class counts. About gives references and the academic context. Neither tab triggers training.
+
+### export_model.py
+
+This offline release tool is never called on an app request. The main guard downloads the original ZIP only when the file runs directly. rebuild(reference, archive) takes two byte strings and returns held-out inputs, labels and probabilities. Source digests stop accidental replacement with another dataset or run. zipfile reads the reference metrics and audit. pandas reads the single CSV. Numeric coercion turns invalid values into missing values before the binary check.
+
+Group identifiers represent equality across every input. Group label nunique must be one. The first occurrence guard keeps one copy of each unambiguous pattern. Splitting with the original ordering, seed and stratification preserves the experiment. cross_val_score fits separate training-fold clones. fit on the full training split produces the estimator for deployment.
+
+The loop over observed metrics checks every value against the original reference, with tolerance for numerical rounding. The confusion matrix and two published examples provide additional checks. joblib compresses the estimator in memory. NumPy verifies exact classes and probabilities after loading. Only then are three files written. platform and importlib.metadata record the actual reproduction environment separately from the original Colab version fields. Run with assertions enabled.
+
+### evaluate.py and tests/
+
+cases(test, truth) uses a local NumPy generator and yields dictionaries, one per sampled position. The positive list contains the source row's ones. The mentioned list controls how much the synthetic description discloses. The first zero provides a true negation. Another zero is described tentatively for partial cases. API signatures become class and method references. The original index and label stay in the evaluator. tests/cases.json freezes these examples.
+
+evaluate(samples, columns, model, convert, request, pause) receives the classifier and functions explicitly. This makes it possible to replace just the network request in tests. time.perf_counter measures each attempt. Only request(case["text"]) reaches the provider. Validation failures are counted. Transport errors end the batch. The sleep spaces requests. A set intersection gives true positives and the two set differences give false positives and false negatives. Only closed descriptions authorize comparing an extracted profile with the direct one. The final loop aggregates by completeness. Scikit-learn computes binary classification scores and handles a missing positive prediction with zero_division=0. See LLM_EXPLANATION.md for denominators.
+
+tests/test_pipeline.py uses unittest and patch. BytesIO stands in for a response body. Tests check the request boundary, rejected JSON, label leakage, duplicate and contradictory names, empty input, credentials, quota and timeout errors. Model tests verify shape, types, the digest guard and SHAP arithmetic. The benchmark test uses an answer lookup to test wiring only. AppTest interacts with controls and counts requests. The notebook contract test checks shared code and the export marker.
+
+### Notebook map
+
+Numbers count every cell including Markdown, starting at one in DroidClue-Colab.ipynb. DroidClue.ipynb remains the original academic baseline.
+
+| Cell | What to explain |
+|---|---|
+| 2 | sys, subprocess and importlib handle missing libraries in the current kernel. Seed Python and NumPy. Path creates the output directory. finish saves and closes Matplotlib figures. |
+| 4 | urlopen reads the official ZIP. The fallback requests UCI 855. Check the target, input count and permission/API boundary. |
+| 6 | describe computes per-feature statistics. Add group, type and missing counts in a collapsible table. |
+| 8 | Map goodware to zero and malware to one. Identify invalid rows, repeated records and rare flags. short reduces chart labels only. |
+| 9 | Group identical vectors and cross-tabulate labels to detect conflicts. |
+| 11 | Keep unique unambiguous rows. Assert count, label alignment and disjoint split. Compare class proportions. |
+| 12 | Compare common inputs within training classes. The upper triangle excludes diagonal self-correlations and duplicate pairs. |
+| 14 | Build a scaled logistic pipeline, 150-tree forest and shallow boosted ensemble. Only the linear pipeline standardizes columns. |
+| 16 | Reuse five stratified training folds. Collect training and validation F1 for each model. Highest mean validation F1 wins. |
+| 17 | Fit the three estimators to identical training rows. perf_counter records fit time. |
+| 19 | Predict once per model, time the batch, apply threshold, compute reports and matrices. Cross-check F1 and balanced accuracy from counts. |
+| 21 | Draw ROC, precision-recall and comparison plots. Threshold sweeps describe ranking without changing the chosen cutoff. |
+| 23 | Compare impurity reductions, standardized logistic coefficients and five shuffled-column F1 drops. |
+| 25 | explain_profiles checks SHAP reconstruction. Alternate explanations are logistic additive effects or single-flag differences if SHAP fails. |
+| 26 | show_record reads a test position and displays signed effects. A loop selects a correct example and an error when available. |
+| 28 | Display one example without widgets. |
+| 29 | Connect the slider to show_record. A widget problem leaves the prior example usable. |
+| 31 | Compare winner, runner-up, fold variation, errors and training gaps. |
+| 33 | Generate the conclusion from measured counts. |
+| 35 | Embed the backend for independent Colab execution. No call happens on definition. |
+| 37 | Define the same validated conversion as the Streamlit app. |
+| 38 | Use a fixed mock unless explicitly enabled with a key. Print a hypothetical prediction using the existing forest. |
+| 40 | Define the reproducible description generator and evaluation loop. |
+| 41 | Reconstruct 30 known rows and check every bit. Optional live evaluation is off by default. |
+| 44 | Write three CSVs, two JSON files and nine PNGs. Check the ZIP then emit a hidden transfer payload. |
+
+### Existing synchronization and dependencies
+
+sync/package.json activates the installed extension in trusted folders containing the Colab notebook. sync/extension.js checks the completed export cell, saves the document and dispatches local Python. sync/sync.py decodes the matched hash, checks the ZIP, stages files, rotates previous results and verifies readback. sync/test_sync.py exercises failure and duplicate paths in temporary storage. None of these are required by Streamlit. requirements.txt pins the deployment stack. The notebook separately checks optional packages.
+
+**Viva check:** Why keep the LLM out of the decision? Its structured extraction is still fallible. A reviewed vector lets the same fixed estimator and explanation be tested independently of the provider.
+
+## Live verification workflow
+
+### 1. Strict extraction and validation
+
+The system instructions now explicitly distinguish individually named negatives from a statement that every remaining indicator is absent. Listing hundreds of flags can cause rejected or duplicated output. Only the complete benchmark templates authorize the scorer to fill the rest. Interactive users still decide for themselves. The default model receives reasoning_effort set to low. Other model identifiers skip that provider-specific setting. The response format still requires all four string arrays and forbids additional keys.
+
+The notebook contains the same extract function and the same summarize function as the Python modules. The original evaluate function delegates its final arithmetic to summarize(groups). This lets the direct experiment and the recorded run use the same formulas. The offline notebook contract test checks that they have not drifted.
+
+### 2. Collect once with live_eval.py
+
+Run from the project folder in the prepared environment. The CLI reads the environment or private Streamlit TOML with Python's tomllib. Its key stays in process memory. The key goes into the provider authorization header. Only the approved synthetic descriptions leave the machine as user messages.
+
+```python
+row["result"] = extract(case["text"], COLUMNS, key, model)
+duration = time.perf_counter() - start
+```
+
+The first line calls the same backend as the app. It stores only an accepted four-list result. The second measures elapsed request and validation time, regardless of whether the call succeeded. It excludes scheduled sleeps. Each attempt records status and seconds. The error handler uses the underlying HTTPError to distinguish quota, server and JSON validation problems. It records a category without logging the raw provider message or credentials.
+
+- collect(samples, retry_rejected=False) walks the list in order. OUT is results/revised. The historical results/live directory stays untouched. The source index is a stable file name. Existing cases are skipped by default. To change input cases, model or prompt for a new experiment, preserve the previous directory under a different name first.
+- range(3) caps normal retries at three total attempts per case for transient conditions. A numeric Retry-After is a lower bound. A long quota wait or invalid credentials stops the run. Spacing reduces contention. The optional --retry-rejected pass allows one further attempt for failures only. It retains all earlier attempt records and never selects between valid answers.
+- A temporary file is renamed after writing. A partial write cannot be mistaken for an accepted case. Failed responses carry status and timing without a fabricated result.
+
+### 3. Score without another request
+
+live_report.py loads the frozen model once. report() checks the 30 distinct indices and expected model ID, then pairs every prepared case with its saved response. score(case, record, forest) returns a row. Failures have no invented features. Accepted answers pass validate again.
+
+```python
+actual = set(result["present_features"])
+expected = set(case["mentioned"])
+```
+
+The first set contains the extractor's claims. The second contains only disclosed positives, so withheld facts cannot reduce partial recall. The intersection counts correct features. Set differences identify added and missed names for the CSV. Negation requires an explicit absent entry. On partial samples the code checks if the uncertain flag was left out of both binary lists and returns before prediction.
+
+For a complete case, reference is built from the original positives. converted is built from the reviewed schema of the live output without correcting its contents. equals compares the entire ordered DataFrame. The reference probability is thresholded and compared to the predicted label. The truth is used only for end-to-end scoring. predict verifies all SHAP values before returning. The CSV records the strongest contribution by magnitude and absolute reconstruction residual. An exact vector can still produce a wrong label.
+
+summarize pools counts for accepted calls, calculates failure rates over all attempted cases and separates complete from partial. report adds the matrix, initial success count, failed IDs and coverage-aware rates. A case with no prediction is not counted as a correct end-to-end decision. requests.csv has each attempt. cases.csv has each final outcome. metrics.json contains both groups.
+
+### 4. Figures, real interaction and offline checks
+
+plot_live.py uses the notebook environment's Matplotlib and pandas. It reads the exported figures of merit, draws grouped bars for extracted positives and negation, then separates exact matches, decision agreement and class metrics. The latency graph uses source indices. Dots show cumulative request duration for retried cases.
+
+tests/live_app.py is opt-in. AppTest executes app.py, enters each fixed description, clicks Analyze and checks that confirmation is initially disabled. It accepts hypothetical zero filling and clicks classify. Three metrics and eight explanation rows must be present. The recorded examples are separate from the 30 scored cases. No mock replaces the API in this test.
+
+tests/test_live.py uses a temporary directory and a fake quota response to test the wait and resume behavior without using any provider quota. A second check verifies that rejected cases and partial cases cannot accidentally become predictions. The ordinary unittest command does not discover the paid live_app.py script.
+
+**Roman Urdu:** Agar API ka jawab ghalat format mein aaye to hum usay prediction nahin banatay. Dobara koshish ka waqt aur pehli nakami dono record hotay hain. Har sahi jawab bhi zaroori nahin ke har feature ko theek samjhay.
+
+## Final extraction guard
+
+```python
+data = data.copy()
+data[field] = list(dict.fromkeys(items))
+```
+
+The first line protects the original response. The second creates ordered keys, then returns a list. A repeated key occupies one position. validate permits up to 500 raw entries per list for repeats, then at most 241 distinct items. The intersection check runs before ambiguous names are removed. predictor.vector consumes the returned dictionary so duplicates cannot inflate completeness.
+
+grounded(data, text, columns) first validates the four lists. It normalizes capitalization and underscores, preserves dots in method references and splits simple clauses. For each training name the permission branch searches the raw name, ALIASES and WORDS. The API branch accepts a class and method pair. re.escape treats punctuation literally. Boundaries avoid matching a method prefix or treating Camera.open as standalone CAMERA evidence.
+
+A narrow full-clause rule recovers individual negatives such as "It does not request microphone access". It never enumerates unnamed features. A conflicting positive triggers the same validation error. A claim without a hit, with uncertainty wording in a matching clause, or explicitly marked ambiguous is withheld. Broader negation and Roman Urdu interpretation depend on Groq. The check establishes textual support, not the truth of the claim. It may withhold valid paraphrases or miss complex negation scope.
+
+app.py passes only reviewed selections into vector. Removing the original ambiguity list at that point allows a reviewer to resolve a flag deliberately. Unselected uncertain flags remain unknown until the existing hypothetical consent. The direct reference in evaluate.py and live_report.py ignores the model's ambiguity list so extraction errors cannot change ground truth.
+
+compare_extraction.py pairs saved responses by index. compare counts true, extra and missed positives, explicit negatives and withheld uncertainty. exact requires both stated lists to match. summary pools counts before division. The second loop replays accepted historical responses without calling Groq. Run this script from the project root to regenerate metrics and CSV from the saved result folders. The notebook mirrors the revised backend and conversion functions.
+
+check_secrets.py runs from a local Git pre-commit hook. It reads staged file names and blobs through Git, checks private paths, a Groq token pattern and private key headers, and fails without printing contents. tests/test_pipeline.py checks order, contradictions, evidence, input length and UI behavior. tests/test_live.py checks the maximum retries, cooldown, one recovery pass and resume logic.
