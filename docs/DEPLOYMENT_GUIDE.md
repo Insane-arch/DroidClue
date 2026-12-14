@@ -23,6 +23,12 @@ Use the URL printed by Streamlit. With no key select Manual, add a feature, revi
 4. Inspect logs for dependency failures without printing credentials. Open the assigned URL in an authorized session, test manual and natural-language flows, edit a flag and check that no repeated API call occurs. Compare the performance tab against the verified reference. Record the actual URL only after testing it.
 5. If a key leaks, revoke it at Groq, replace the server secret and restart. Do not store descriptions in application logs.
 
+### Verify a running update
+
+Open a fresh browser session after deployment. A changed caption only confirms that the page script updated. Test the imported backend with “The app requests microphone access but does not request camera permission. It might access precise location, but I am unsure.” Verify RECORD_AUDIO under Present, CAMERA under Absent and ACCESS_FINE_LOCATION under Ambiguities. For this example, confirm the hypothetical zero assumption and check that the prediction and Tree SHAP chart render.
+
+If the previous generic HTTP 400 message still appears, check the deployed branch and reboot the app from the Community Cloud workspace to reload imported modules. Test again. Keep the pinned package versions when refreshing the environment.
+
 [Deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) and [secrets management](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management).
 
 ## Reproduction

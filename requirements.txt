@@ -1,9 +1,12 @@
+# Match the saved forest's training environment, especially scikit-learn.
 numpy==2.4.6
 pandas==2.2.3
 scipy==1.17.1
 scikit-learn==1.6.1
 joblib==1.5.3
 shap==0.51.0
+
+# Web interface. The Groq client uses Python's standard library.
 streamlit==1.68.0
 pillow==13.0.0
 
