@@ -1,0 +1,164 @@
+{
+  "seed": 42,
+  "versions": {
+    "numpy": "2.4.6",
+    "pandas": "2.2.3",
+    "matplotlib": "3.10.0",
+    "scikit-learn": "1.6.1",
+    "xgboost": "3.4.1"
+  },
+  "python": "3.13.18",
+  "selected": "Random Forest",
+  "explanation": "Tree SHAP in probability",
+  "threshold": 0.5,
+  "classes": [
+    "Goodware",
+    "Malware"
+  ],
+  "matrices": {
+    "Logistic Regression": [
+      [
+        99,
+        7
+      ],
+      [
+        2,
+        24
+      ]
+    ],
+    "Random Forest": [
+      [
+        104,
+        2
+      ],
+      [
+        1,
+        25
+      ]
+    ],
+    "XGBoost": [
+      [
+        104,
+        2
+      ],
+      [
+        1,
+        25
+      ]
+    ]
+  },
+  "scores": {
+    "Logistic Regression": {
+      "Train F1": 0.9889863403684542,
+      "Validation F1": 0.8702946718451416,
+      "Fold SD": 0.034059328435985935,
+      "Fit s": 0.12043456399987917,
+      "Accuracy": 0.9318181818181818,
+      "Precision": 0.7741935483870968,
+      "Recall": 0.9230769230769231,
+      "F1": 0.8421052631578947,
+      "Balanced accuracy": 0.9285195936139332,
+      "Specificity": 0.9339622641509434,
+      "ROC-AUC": 0.9593613933236574,
+      "Average precision": 0.8660307875290291,
+      "Batch ms": 6.516621000173473
+    },
+    "Random Forest": {
+      "Train F1": 1.0,
+      "Validation F1": 0.901815827874878,
+      "Fold SD": 0.024340398507942066,
+      "Fit s": 0.49959805900016363,
+      "Accuracy": 0.9772727272727273,
+      "Precision": 0.9259259259259259,
+      "Recall": 0.9615384615384616,
+      "F1": 0.9433962264150944,
+      "Balanced accuracy": 0.9713352685050798,
+      "Specificity": 0.9811320754716981,
+      "ROC-AUC": 0.9822206095791002,
+      "Average precision": 0.9635191774656657,
+      "Batch ms": 22.84435100000337
+    },
+    "XGBoost": {
+      "Train F1": 0.9828065683519821,
+      "Validation F1": 0.8847678637152321,
+      "Fold SD": 0.03646520208002713,
+      "Fit s": 0.6619212119999247,
+      "Accuracy": 0.9772727272727273,
+      "Precision": 0.9259259259259259,
+      "Recall": 0.9615384615384616,
+      "F1": 0.9433962264150944,
+      "Balanced accuracy": 0.9713352685050798,
+      "Specificity": 0.9811320754716981,
+      "ROC-AUC": 0.9695210449927432,
+      "Average precision": 0.9651648410719528,
+      "Batch ms": 29.715777000092203
+    }
+  },
+  "dataset": {
+    "source": "https://archive.ics.uci.edu/static/public/855/tuandromd+(tezpur+university+android+malware+dataset).zip",
+    "rows": 4465,
+    "permissions": 214,
+    "apis": 27,
+    "missing_cells": 242,
+    "invalid": 1,
+    "valid": 4464,
+    "distinct": 660,
+    "conflicts": 2,
+    "conflicting_rows": 83,
+    "repeated_unambiguous": 3723,
+    "retained": 658,
+    "classes": {
+      "Labeled": {
+        "Goodware": 899,
+        "Malware": 3565
+      },
+      "Unique clear": {
+        "Goodware": 529,
+        "Malware": 129
+      },
+      "Train": {
+        "Goodware": 423,
+        "Malware": 103
+      },
+      "Test": {
+        "Goodware": 106,
+        "Malware": 26
+      }
+    }
+  },
+  "dataset_id": 855,
+  "dataset_sha256": "441d2005b97f3816e8b64e692c5e5a0b629685091638aad9e67fd81f40a5cf5f",
+  "reference_sha256": "ae90e24c1a4017a2d6e4b0fc5e06dca6846d58ab1228dccb1526813ca2875bbf",
+  "version": "TUANDROMD-855-RF-v1",
+  "dtype": "int8",
+  "parameters": {
+    "bootstrap": true,
+    "ccp_alpha": 0.0,
+    "class_weight": null,
+    "criterion": "gini",
+    "max_depth": null,
+    "max_features": "sqrt",
+    "max_leaf_nodes": null,
+    "max_samples": null,
+    "min_impurity_decrease": 0.0,
+    "min_samples_leaf": 1,
+    "min_samples_split": 2,
+    "min_weight_fraction_leaf": 0.0,
+    "monotonic_cst": null,
+    "n_estimators": 150,
+    "n_jobs": 1,
+    "oob_score": false,
+    "random_state": 42,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "training_python": "3.13.17",
+  "sha256": "2c186b1d6925981b9664a7b107b52f806a108563ab021ad031db3eb993b1a62d",
+  "training_versions": {
+    "scikit-learn": "1.6.1",
+    "joblib": "1.5.3",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "pandas": "2.2.3"
+  }
+}

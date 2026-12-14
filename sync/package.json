@@ -1,0 +1,11 @@
+{
+  "name": "droidclue-sync",
+  "displayName": "DroidClue Colab Sync",
+  "publisher": "droidclue-local",
+  "description": "Save the DroidClue export and verify it locally.",
+  "version": "1.0.0",
+  "engines": { "vscode": "^1.90.0" },
+  "activationEvents": ["workspaceContains:DroidClue-Colab.ipynb"],
+  "capabilities": { "untrustedWorkspaces": { "supported": false } },
+  "main": "./extension.js"
+}
