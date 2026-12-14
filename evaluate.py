@@ -98,5 +98,5 @@ if __name__ == "__main__":
     if not key:
         raise SystemExit("Set GROQ_API_KEY locally before running the live benchmark.")
     samples = json.loads(Path("tests/cases.json").read_text())
-    report = evaluate(samples, COLUMNS, load_model(), vector, lambda text: extract(text, COLUMNS, key))
+    report = evaluate(samples, COLUMNS, load_model(), vector, lambda text: extract(text, COLUMNS, key, retry=False))
     print(json.dumps(report, indent=2))

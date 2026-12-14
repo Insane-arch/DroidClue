@@ -14,7 +14,7 @@ texts = [
 
 
 def check(text):
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=90).run()
+    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=180).run()
     assert not app.exception
     app.text_area[0].input(text).run()
     app.button[0].click().run()
@@ -37,10 +37,6 @@ if __name__ == "__main__":
     rows = []
     for text in texts:
         row = check(text)
-        if "rate limit" in row.get("error", ""):
-            time.sleep(60)
-            row = check(text)
-            row["rate_limit_retry"] = True
         rows.append({"text": text, **row})
         target.write_text(json.dumps(rows, indent=2))
         print("Interaction", len(rows), "completed", "metrics" in row, flush=True)

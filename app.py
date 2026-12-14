@@ -29,7 +29,7 @@ def analyze():
     state = st.session_state
     mode = st.radio("Input", ["Description", "Manual"], horizontal=True)
     if mode == "Description":
-        st.caption("Analyze sends your description to Groq. Omit personal data, keys and private app details.")
+        st.caption("Analyze sends your description to Groq. Omit personal data, keys and private app details. Temporary failures may be retried twice.")
         text = st.text_area("What permissions and API calls are known?", max_chars=4000,
                             placeholder="It requests microphone access but does not request camera permission.")
         with st.expander("More examples"):
@@ -50,7 +50,12 @@ def analyze():
         for field in FIELDS[2:]:
             if data[field]:
                 st.warning(field.replace("_", " ").capitalize())
-                st.text(" / ".join(data[field]))
+                # Display only known names, never free-form provider text.
+                known = [item for item in data[field] if item in COLUMNS]
+                if known:
+                    st.text(" / ".join(known))
+                if len(known) < len(data[field]):
+                    st.caption("Some details could not be mapped. Review the lists or use Manual entry.")
         prefix = str(state.revision)
     else:
         data = {k: [] for k in FIELDS}

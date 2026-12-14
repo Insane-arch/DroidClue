@@ -6,7 +6,7 @@ Suppose a person reports camera permission and explicitly denies microphone acce
 
 ### llm_backend.py
 
-json translates Python dictionaries into JSON strings and back. os reads configuration. Request prepares an HTTPS POST and urlopen sends it. HTTPError represents a server rejection and URLError represents transport failures. All come from Python. No provider SDK is required.
+json translates Python dictionaries into JSON strings and back. os reads configuration. Request prepares an HTTPS POST and urlopen sends it. HTTPError carries a server response. OSError and HTTPException cover connection and transport failures. These modules come with Python.
 
 FIELDS is the single list of required keys. ALIASES gives examples of natural language for permission names. DEFAULT_MODEL can be overridden. Unsupported is a specific kind of ValueError so evaluation can count unsupported responses separately.
 
@@ -33,9 +33,20 @@ extract(text, columns, key, model) rejects blank or oversized text and missing c
 {"role": "user", "content": text}
 ```
 
-These excerpts are the two separate message objects. The first supplies the task and training vocabulary, the second passes untrusted input. The HTTP body contains the model identifier, low-variability temperature setting, messages and JSON schema. The key goes only in the authorization header. Encoding converts the body to bytes. The timeout limits waits for network operations. No automatic retries means one click makes one request.
+The first message supplies the task, an empty four-list JSON example and the training vocabulary. The second passes untrusted input. The HTTP body includes the model, temperature, messages and response format. The key goes only in the authorization header on the original request. The socket timeout is 25 seconds per blocking operation.
 
-json.load(response) reads the outer API envelope. choices[0] selects the first completion. message.content is itself JSON text, so json.loads(content) parses again. validate checks that result. Exceptions distinguish authentication, quota, network and malformed output without displaying raw provider bodies. A valid name can still be a wrong interpretation.
+One Analyze click allows up to three requests. The first uses strict JSON Schema. The response determines the next step.
+
+| Outcome | Action |
+| --- | --- |
+| HTTP 400 with `json_validate_failed`, or unreadable JSON | Count a generation failure. After two such failures, make the last attempt in JSON object mode. |
+| Network failure, HTTP 429 or 5xx | Retry within the same budget. These errors do not count toward a format change. |
+| Other HTTP errors, including credentials or configuration | Stop immediately. |
+| Parsed answer | Check the schema and textual evidence. A rejected answer cannot reach the classifier. |
+
+`retry_delay` waits one second before the first retry and two before the second. A longer Retry-After value in seconds or HTTP date takes precedence. If the delay exceeds 45 seconds the app stops and offers Manual entry. `provider_code` keeps only recognized error codes. Logs omit descriptions, credentials, provider messages and completions. The interface shows fixed errors and only displays known feature names from the lists.
+
+`json.load(response)` reads the outer API envelope. `choices[0]` selects the first completion. `json.loads(content)` parses the inner answer. Both modes call `grounded`, which runs `validate` before and after checking the text. Missing fields fail validation. An omitted positive stays unknown. The narrow rule for a standalone explicit denial also recognizes “does not ask for”. A valid name can still be a wrong interpretation.
 
 **Roman Urdu:** Pehle jawab ka dhaancha check hota hai. Phir dekhte hain ke feature waqai dataset mein hai aur dono lists mein aik saath nahin hai.
 
@@ -149,14 +160,15 @@ The notebook contains the same extract function and the same summarize function 
 Run from the project folder in the prepared environment. The CLI reads the environment or private Streamlit TOML with Python's tomllib. Its key stays in process memory. The key goes into the provider authorization header. Only the approved synthetic descriptions leave the machine as user messages.
 
 ```python
-row["result"] = extract(case["text"], COLUMNS, key, model)
-duration = time.perf_counter() - start
+attempts = []
+row["result"] = extract(case["text"], COLUMNS, key, model, attempts=attempts,
+                        retry=not row.get("recovery"))
 ```
 
-The first line calls the same backend as the app. It stores only an accepted four-list result. The second measures elapsed request and validation time, regardless of whether the call succeeded. It excludes scheduled sleeps. Each attempt records status and seconds. The error handler uses the underlying HTTPError to distinguish quota, server and JSON validation problems. It records a category without logging the raw provider message or credentials.
+The backend appends each status and elapsed time to the list, excluding scheduled sleeps. Only an accepted four-list answer becomes a result. Sharing the retry loop prevents the runner from multiplying the app's request budget.
 
 - collect(samples, retry_rejected=False) walks the list in order. OUT is results/revised. The historical results/live directory stays untouched. The source index is a stable file name. Existing cases are skipped by default. To change input cases, model or prompt for a new experiment, preserve the previous directory under a different name first.
-- range(3) caps normal retries at three total attempts per case for transient conditions. A numeric Retry-After is a lower bound. A long quota wait or invalid credentials stops the run. Spacing reduces contention. The optional --retry-rejected pass allows one further attempt for failures only. It retains all earlier attempt records and never selects between valid answers.
+- A long quota wait or invalid credentials stops collection. The optional --retry-rejected pass allows one further attempt per unresolved case. It retains all earlier attempt records. The simple evaluate.py benchmark and the equivalent notebook benchmark pass retry=False to keep one request per case.
 - A temporary file is renamed after writing. A partial write cannot be mistaken for an accepted case. Failed responses carry status and timing without a fabricated result.
 
 ### 3. Score without another request
@@ -181,6 +193,8 @@ plot_live.py uses the notebook environment's Matplotlib and pandas. It reads the
 tests/live_app.py is opt-in. AppTest executes app.py, enters each fixed description, clicks Analyze and checks that confirmation is initially disabled. It accepts hypothetical zero filling and clicks classify. Three metrics and eight explanation rows must be present. The recorded examples are separate from the 30 scored cases. No mock replaces the API in this test.
 
 tests/test_live.py uses a temporary directory and a fake quota response to test the wait and resume behavior without using any provider quota. A second check verifies that rejected cases and partial cases cannot accidentally become predictions. The ordinary unittest command does not discover the paid live_app.py script.
+
+tests/test_groq.py simulates provider responses. It checks repeated requests, the format switch, failures in both modes, retry limits, evidence checks and log redaction. These tests run offline.
 
 **Roman Urdu:** Agar API ka jawab ghalat format mein aaye to hum usay prediction nahin banatay. Dobara koshish ka waqt aur pehli nakami dono record hotay hain. Har sahi jawab bhi zaroori nahin ke har feature ko theek samjhay.
 

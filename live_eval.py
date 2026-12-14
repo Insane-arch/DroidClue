@@ -4,9 +4,8 @@ import os
 import time
 import tomllib
 from pathlib import Path
-from urllib.error import HTTPError
 
-from llm_backend import DEFAULT_MODEL, Unsupported, extract
+from llm_backend import DEFAULT_MODEL, extract
 
 OUT = Path("results/revised")
 COLUMNS = json.loads(Path("models/feature_schema.json").read_text())
@@ -30,44 +29,28 @@ def collect(samples, retry_rejected=False):
             if row["model"] != model:
                 raise ValueError("Start a new results directory for a different model.")
             row["recovery"] = True
-        for attempt in range(1 if row.get("recovery") else 3):
-            start = time.perf_counter()
-            retry = None
-            try:
-                row["result"] = extract(case["text"], COLUMNS, key, model)
-                status = "ok"
-            except ValueError as error:
-                status = "unsupported" if isinstance(error, Unsupported) else str(error)
-            except RuntimeError as error:
-                cause = error.__context__
-                status = cause.code if isinstance(cause, HTTPError) else "network"
-                if status == 400:
-                    try:
-                        if json.load(cause)["error"]["code"] == "json_validate_failed":
-                            status = "json_validate_failed"
-                    except (KeyError, TypeError, ValueError):
-                        pass
-                retry = cause.headers.get("Retry-After") if isinstance(cause, HTTPError) else None
-            duration = time.perf_counter() - start
-            row["attempts"].append(dict(status=status, seconds=duration))
-            print(case["index"], status, round(duration, 2), flush=True)
-            if status not in (429, 500, 502, 503, 504, "network", "json_validate_failed") or attempt == 2 or row.get("recovery"):
-                break
-            wait = 22 * 2**attempt
-            if retry and retry.replace(".", "", 1).isdigit():
-                wait = max(wait, float(retry) + 1)
-            if wait > 180:
-                raise SystemExit("Quota window too long. Resume later.")
-            time.sleep(wait)
-        if status in (401, 403):
-            raise SystemExit("API unavailable. Resume later.")
+        # Share one attempt budget with the app. Do not wrap retries in another loop.
+        attempts = []
+        try:
+            row["result"] = extract(case["text"], COLUMNS, key, model, attempts=attempts,
+                                    retry=not row.get("recovery"))
+        except (ValueError, RuntimeError) as error:
+            if not attempts or attempts[-1]["status"] in (401, 403, 404, "model_not_found", "invalid_api_key",
+                                                          "invalid_request_error", "unknown"):
+                raise SystemExit(str(error)) from None
+        row["attempts"].extend(attempts)
+        status = attempts[-1]["status"]
+        print(case["index"], status, len(attempts), "attempt(s)", flush=True)
         payload = json.dumps(row, indent=2)
         if key in payload:
             raise RuntimeError("Unsafe response.")
         path.with_suffix(".tmp").write_text(payload)
         path.with_suffix(".tmp").replace(path)
         if case != samples[-1]:
-            time.sleep(30 if status == 429 else 17)
+            wait = attempts[-1].get("retry_after", 0)
+            if wait > 45:
+                raise SystemExit("Provider requested a longer wait. Resume later.")
+            time.sleep(max(wait, 30 if status == 429 else 17))
 
 
 if __name__ == "__main__":

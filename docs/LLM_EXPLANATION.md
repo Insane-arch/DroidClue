@@ -21,9 +21,13 @@ Only two states are known. The user can fix an error in either list. An absent p
 
 The system message contains rules, aliases and exact raw headers. The user message contains the description alone. No label, API key, model weights, probabilities or file contents are put in either message. Authorization travels in the HTTP header. No tools or code execution are offered to the LLM. The backend rejects extra fields and invalid states. This limits prompt injection but a malicious or misunderstood description could still produce incorrect allowed names. Always review the extraction. Do not submit private information.
 
+## Handling failed requests
+
+The app starts with strict JSON Schema and permits two retries for temporary failures. Groq can reject a generated answer with HTTP 400 and `json_validate_failed`. Other HTTP 400 responses stop immediately. After two generation failures the last request uses JSON object mode. Python still requires all four arrays and checks vocabulary, contradictions and textual evidence. If extraction fails, the reviewer can use Manual entry. The app keeps provider error details and free-form responses out of the interface.
+
 ## Separate evaluation
 
-The basic evaluate.py command and notebook demonstrate single requests. For the recorded experiment use the following commands from the project root. The collection and interaction commands consume quota. Use an authorized environment key or private Streamlit secrets.
+The basic evaluate.py command and the notebook benchmark make one request per case. The interactive notebook example and live_eval.py use the app's bounded retries. The following collection and interaction commands consume quota. Use an authorized environment key or private Streamlit secrets.
 
 ```powershell
 python live_eval.py
