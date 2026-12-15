@@ -7,7 +7,7 @@ Instructor Amna Shahnawaz · Due 20 December 2026
 
 [DroidClue.ipynb](DroidClue.ipynb) compares three supervised classifiers and explains their decisions on extracted Android permissions and API references. No APKs or malware binaries are needed.
 
-## Streamlit analyzer
+## [DroidClue - Artifact Lab](https://droidclue.streamlit.app/)
 
 Run from this workspace with Python 3.13. The prepared Windows environment already contains the pinned dependencies.
 
@@ -15,7 +15,9 @@ Run from this workspace with Python 3.13. The prepared Windows environment alrea
 .\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1
 ```
 
-Manual input works offline. For language extraction configure GROQ_API_KEY through a private .streamlit/secrets.toml or environment variable. Never send secrets in a description. Only Analyze sends text to Groq. Review both lists before classification. An unknown indicator is zero only after explicit confirmation for a hypothetical input.
+Manual input works offline. For language extraction configure GROQ_API_KEY through a private .streamlit/secrets.toml or environment variable. Never send secrets in a description. Only **Initialize Analysis** sends text to Groq. Review both lists before classification. An unknown indicator is zero only after explicit confirmation for a hypothetical input.
+
+Laboratory lets you inspect all 241 indicators, edit evidence and review a prediction with Tree SHAP. Intelligence compares saved model and extraction benchmarks. Artifacts explores the dataset and preprocessing. System shows how the components fit together.
 
 [Deployment and installation](docs/DEPLOYMENT_GUIDE.md) | [Code walkthrough](docs/CODE_WALKTHROUGH.md) | [Extraction and evaluation](docs/LLM_EXPLANATION.md) | [Viva](docs/VIVA.md)
 

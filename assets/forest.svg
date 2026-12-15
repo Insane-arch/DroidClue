@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 150" fill="none">
+ <defs>
+  <linearGradient id="glass" x2=".3" y2="1"><stop stop-color="#dcd1ff"/><stop offset=".55" stop-color="#9368fa" stop-opacity=".67"/><stop offset="1" stop-color="#462092" stop-opacity=".32"/></linearGradient>
+  <radialGradient id="light"><stop stop-color="#dcc7ff"/><stop offset=".45" stop-color="#945cff" stop-opacity=".65"/><stop offset="1" stop-color="#8144ef" stop-opacity="0"/></radialGradient>
+ </defs>
+ <ellipse cx="80" cy="88" rx="78" ry="62" fill="url(#light)" opacity=".55"/>
+ <path d="m14 110 66-27 66 27-66 29z" fill="url(#glass)" stroke="#9478dc"/>
+ <path d="M80 25v22l-37 14v17L22 91v14m21-27 20 13v21M80 47l37 14v17l-20 13v21m20-34 21 13v14M80 47v65" stroke="#c5adff" stroke-width="2"/>
+ <g fill="#a483fc" stroke="white">
+  <circle cx="22" cy="104" r="6"/><circle cx="63" cy="112" r="6"/><circle cx="97" cy="112" r="6"/><circle cx="138" cy="104" r="6"/>
+  <path d="m43 48 13 13-13 13-13-13Zm74 0 13 13-13 13-13-13Z" fill="url(#glass)"/>
+  <path d="M80 8 97 18v20L80 48 63 38V18Z" fill="url(#glass)"/>
+ </g><circle cx="80" cy="28" r="25" fill="url(#light)"/><circle cx="80" cy="28" r="5" fill="white"/>
+</svg>

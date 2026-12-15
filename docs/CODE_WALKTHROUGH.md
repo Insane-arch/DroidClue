@@ -35,7 +35,7 @@ extract(text, columns, key, model) rejects blank or oversized text and missing c
 
 The first message supplies the task, an empty four-list JSON example and the training vocabulary. The second passes untrusted input. The HTTP body includes the model, temperature, messages and response format. The key goes only in the authorization header on the original request. The socket timeout is 25 seconds per blocking operation.
 
-One Analyze click allows up to three requests. The first uses strict JSON Schema. The response determines the next step.
+One click on Initialize Analysis allows up to three requests. The first uses strict JSON Schema. The response determines the next step.
 
 | Outcome | Action |
 | --- | --- |
@@ -82,16 +82,30 @@ predict(model, row) returns the label, probability, baseline and named pandas Se
 
 **Roman Urdu:** Har column ki jagah muqarrar hai. SHAP batata hai kis feature ne model ka score kitna barhaya ya kam kiya. Yeh wajah ka saboot nahin hai.
 
-### app.py and .streamlit/
+### Artifact Lab in app.py
 
-Streamlit reruns the script on controls changing. set_page_config sets a wide layout. The four tabs separate input, historical scores, data audit and project context. config.toml supplies colors and headless mode. secrets.toml.example is a blank template. Use only the private secrets file or environment for keys.
+Streamlit reruns the script when a widget changes. Only **Initialize Analysis** sends text to Groq. The setting function reads the environment first, then private Streamlit secrets. Manual entry works without a key. The forest function caches only the read-only classifier.
 
-- forest() uses st.cache_resource so the read-only estimator is shared across reruns. No user text or credentials enter that cache. Restart after replacing model files.
-- setting(name, default) reads the environment first and handles an absent secrets file. A missing key blocks extraction but leaves manual input available.
-- analyze() draws the radio switch. The Analyze button is the only API trigger. A spinner shows progress. Clear the old parsed result before requesting. Store a tuple of original text and validated output in session_state. If the description changes, hide the old review. The revision number gives a fresh set of controls to each successful extraction.
-- Manual mode starts with four empty lists. Both modes use two multiselects. The intersection check prevents contradictory edits. Counts use the API slice starting at column 214. Unknown count is 241 minus the two known counts. A checkbox keyed to the current selections resets when edits change the evidence.
-- Confirm stays disabled with no known evidence or missing consent. On click, replace only the reviewed lists, build the row and call predict. Errors are displayed instead of invented results. Three metrics, a horizontal bar chart and a state table distinguish reported evidence from assumed absence.
-- Performance reads the frozen score table and confusion matrices from metadata. Each matrix row is an actual class. Dataset renders the saved class counts. About gives references and the academic context. Neither tab triggers training.
+The theme lives in .streamlit/config.toml. The art function reads a named SVG from assets/ and encodes it as a local image URL. lab.css styles the native widgets and controls the responsive layout, floating motion and scanning. A reduced-motion preference disables animations and transitions. There are no external image requests or custom scripts. Check the tab and radio selectors when upgrading Streamlit.
+
+#### 01 / Laboratory
+
+1. analyze() offers Description and Manual input. Starting extraction clears the previous parsed answer. A spinner displays elapsed time while extract checks the answer. The submitted text and accepted lists stay in this session. Changing the description hides stale evidence. A revision number gives each successful extraction new controls.
+2. review() accepts edits in two multiselects and rejects overlaps. Only training feature names appear as evidence. The app gives a generic notice for unmapped details. Moving an ambiguous name into either list resolves its state.
+3. matrix() draws one tile per schema column in training order. Hover or tap for the index, name and state. Keyboard users can search for a name to highlight a tile. The label is HTML-escaped. Looking up a name never changes evidence.
+4. Present and absent count as resolved. Ambiguous and unknown are separate groups. For example, one present, one absent and one ambiguous leaves 238 other unknowns. Completeness is 2/241 and zero filling affects 239 indicators.
+5. Confirm and classify requires evidence. An incomplete review also requires explicit consent. The checkbox key includes both lists. A change to the lists or consent clears the previous prediction. Looking up a feature preserves it.
+6. vector builds a single row. A spinner covers the actual forest and Tree SHAP computation. report() uses the returned probability to fill a segmented ring. The threshold determines the green Goodware or red Malware state. The chart and table show the eight largest absolute effects with signs in percentage points. The table identifies assumed zeros.
+
+#### Remaining sections
+
+**02 / Intelligence** compares columns from models/model_metadata.json. The model selector reads the matching confusion matrix with actual classes on rows and predictions on columns. models/extraction_metrics.json copies aggregate fields from results/live/metrics.json and results/reliability/metrics.json. These are historical development benchmarks. The 30 synthetic cases and the eight paired descriptions have separate denominators.
+
+**03 / Artifacts** uses the schema and the saved permission count to split the tiles into permissions and APIs. Preprocessing counts come from the metadata. The distribution bars divide each stage's goodware count by its total. The table keeps both class counts.
+
+**04 / System** reuses the local SVG objects to explain the sequence and links the repository, dataset and technical references. No tab retrains a model.
+
+tests/test_lab.py checks the tab names, schema order, classifier selection and a real prediction on a saved case. It verifies that looking up a feature preserves the result and editing evidence clears it.
 
 ### export_model.py
 
@@ -190,7 +204,7 @@ summarize pools counts for accepted calls, calculates failure rates over all att
 
 plot_live.py uses the notebook environment's Matplotlib and pandas. It reads the exported figures of merit, draws grouped bars for extracted positives and negation, then separates exact matches, decision agreement and class metrics. The latency graph uses source indices. Dots show cumulative request duration for retried cases.
 
-tests/live_app.py is opt-in. AppTest executes app.py, enters each fixed description, clicks Analyze and checks that confirmation is initially disabled. It accepts hypothetical zero filling and clicks classify. Three metrics and eight explanation rows must be present. The recorded examples are separate from the 30 scored cases. No mock replaces the API in this test.
+tests/live_app.py is opt-in. AppTest executes app.py, enters each fixed description, clicks Initialize Analysis and checks that confirmation is initially disabled. It accepts hypothetical zero filling and clicks classify. Three metrics and eight explanation rows must be present. The recorded examples are separate from the 30 scored cases. No mock replaces the API in this test.
 
 tests/test_live.py uses a temporary directory and a fake quota response to test the wait and resume behavior without using any provider quota. A second check verifies that rejected cases and partial cases cannot accidentally become predictions. The ordinary unittest command does not discover the paid live_app.py script.
 

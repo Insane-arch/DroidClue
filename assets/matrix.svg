@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 150" fill="none">
+ <defs>
+  <linearGradient id="glass" x2=".3" y2="1"><stop stop-color="#dcd1ff"/><stop offset=".55" stop-color="#9368fa" stop-opacity=".67"/><stop offset="1" stop-color="#462092" stop-opacity=".32"/></linearGradient>
+  <radialGradient id="light"><stop stop-color="#dcc7ff"/><stop offset=".45" stop-color="#945cff" stop-opacity=".65"/><stop offset="1" stop-color="#8144ef" stop-opacity="0"/></radialGradient>
+ </defs>
+ <ellipse cx="80" cy="88" rx="78" ry="62" fill="url(#light)" opacity=".55"/>
+ <defs>
+ <pattern id="bit" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#d4c1ff" rx=".75"/></pattern>
+ <g id="plane" transform="matrix(.79 .38 -.53 .49 67 14)">
+  <rect x="-4" y="-4" width="104" height="104" rx="6" fill="url(#glass)" stroke="#dfd4ff" stroke-width="2"/>
+  <path d="M0 0h96v90H0zm0 90h6v6H0z" fill="url(#bit)"/>
+  <path d="M12 18h4v4h-4zM72 24h4v4h-4zM42 48h4v4h-4zM60 66h4v4h-4z" fill="white" stroke="white"/>
+ </g></defs>
+ <use href="#plane" y="40" opacity=".38"/><use href="#plane" y="20" opacity=".65"/><use href="#plane"/>
+ <path d="m10 65v38m133-49v40M92 98v39" stroke="#c7aeff" stroke-dasharray="2 4"/>
+</svg>

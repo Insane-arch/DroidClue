@@ -1,0 +1,28 @@
+{
+  "complete": {
+    "valid": 13,
+    "attempts": 15,
+    "precision": 0.946078431372549,
+    "recall": 1.0,
+    "f1": 0.9722921914357683
+  },
+  "partial": {
+    "valid": 15,
+    "attempts": 15,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0
+  },
+  "paired": {
+    "before": {
+      "cases": 8,
+      "exact": 4,
+      "f1": 0.7407407407407407
+    },
+    "after": {
+      "cases": 8,
+      "exact": 8,
+      "f1": 1.0
+    }
+  }
+}

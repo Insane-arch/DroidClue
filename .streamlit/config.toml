@@ -1,11 +1,12 @@
 [theme]
-base = "light"
-primaryColor = "#087E97"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#EFF5FA"
-textColor = "#0F172A"
+base = "dark"
+primaryColor = "#A78BFA"
+backgroundColor = "#0C0C12"
+secondaryBackgroundColor = "#17151F"
+textColor = "#F5F3FF"
 [server]
 headless = true
 
 [client]
 showErrorDetails = "none"
+toolbarMode = "minimal"
